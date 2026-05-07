@@ -1,0 +1,158 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connectivity Test
+    match /test/connection {
+      allow get: if true;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && 
+             request.auth.token.email_verified == true && 
+             (request.auth.token.email.lower() == 'mrawalyt74@gmail.com' || request.auth.token.email.lower() == 'mimrawalyt74@gmail.com');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Helper for chat messages
+    function isValidMessage(data) {
+      return data.keys().hasAll(['text', 'senderId', 'senderName', 'timestamp', 'senderPhoto']) &&
+             (data.keys().size() >= 5 && data.keys().size() <= 6) &&
+             data.text is string && data.text.size() <= 1000 &&
+             data.senderId is string && data.senderId == request.auth.uid &&
+             data.senderName is string && data.senderName.size() <= 50 &&
+             (data.senderPhoto == null || (data.senderPhoto is string && data.senderPhoto.size() <= 2000)) &&
+             data.timestamp == request.time &&
+             (!data.keys().hasAny(['reactions']) || data.reactions is map);
+    }
+
+    match /chat_messages/{messageId} {
+      allow list: if isSignedIn();
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() && isValidMessage(request.resource.data);
+      allow update: if isSignedIn() && (
+        // Action: Edit message (only if sender)
+        (resource.data.senderId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])) ||
+        // Action: Toggle reactions (any signed in user)
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']))
+      ) && (
+        // Validate shared fields (senderId, senderName, etc are immutable during update for text/reactions)
+        request.resource.data.senderId == resource.data.senderId &&
+        request.resource.data.senderName == resource.data.senderName &&
+        request.resource.data.senderPhoto == resource.data.senderPhoto &&
+        request.resource.data.timestamp == resource.data.timestamp
+      );
+      allow delete: if isSignedIn() && (resource.data.senderId == request.auth.uid || isAdmin());
+    }
+
+    // Helper for typing status
+    function isValidTypingStatus(data) {
+      return data.keys().hasAll(['isTyping', 'userName', 'lastUpdated']) &&
+             (data.keys().size() == 3) &&
+             data.isTyping is bool &&
+             data.userName is string && data.userName.size() <= 50 &&
+             data.lastUpdated == request.time;
+    }
+
+    match /typing_status/{userId} {
+      allow read, list: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidTypingStatus(request.resource.data);
+    }
+
+    // Helper for user presence
+    function isValidUserPresence(data) {
+      return data.keys().hasAll(['isOnline', 'lastSeen', 'userName', 'photoURL']) &&
+             data.keys().size() == 4 &&
+             data.isOnline is bool &&
+             data.userName is string && data.userName.size() <= 50 &&
+             (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 2000)) &&
+             data.lastSeen == request.time;
+    }
+
+    match /user_presence/{userId} {
+      allow read, list: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidUserPresence(request.resource.data);
+    }
+
+    // Helper for family members
+    function isValidFamilyMember(data) {
+      return data.keys().hasAll(['id', 'name', 'relation', 'birthday', 'createdAt']) &&
+             data.keys().size() == 5 &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.relation is string && data.relation.size() <= 50 &&
+             data.birthday is string && data.birthday.size() <= 20 &&
+             data.createdAt is number;
+    }
+
+    // Helper for countdown events
+    function isValidCountdownEvent(data) {
+      return data.keys().hasAll(['id', 'name', 'date', 'icon']) &&
+             (data.keys().size() >= 4 && data.keys().size() <= 5) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.date is string && data.date.size() <= 20 &&
+             data.icon is string && data.icon.size() <= 10 &&
+             (!data.keys().hasAny(['isMain']) || data.isMain is bool);
+    }
+
+    // Helper for moments
+    function isValidMoment(data) {
+      return data.keys().hasAll(['id', 'date', 'titleBN', 'titleEN', 'descriptionBN', 'descriptionEN', 'iconId', 'color']) &&
+             data.keys().size() == 8 &&
+             data.id is string && data.id.size() <= 128 &&
+             data.date is string && data.date.size() <= 50 &&
+             data.titleBN is string && data.titleBN.size() <= 200 &&
+             data.titleEN is string && data.titleEN.size() <= 200 &&
+             data.descriptionBN is string && data.descriptionBN.size() <= 2000 &&
+             data.descriptionEN is string && data.descriptionEN.size() <= 2000 &&
+             data.iconId is string && data.iconId.size() <= 50 &&
+             data.color is string && data.color.size() <= 100;
+    }
+
+    // Helper for slideshow images
+    function isValidSlideshowImage(data) {
+      return data.keys().hasAll(['url', 'createdAt', 'userId']) &&
+             (data.keys().size() >= 3 && data.keys().size() <= 4) &&
+             data.url is string && data.url.size() <= 2000000 &&
+             (!data.keys().hasAny(['caption']) || (data.caption is string && data.caption.size() <= 200)) &&
+             data.createdAt is string &&
+             data.userId is string && data.userId == request.auth.uid;
+    }
+
+    match /slideshow/{imageId} {
+      allow read, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidSlideshowImage(request.resource.data);
+      allow update, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /users/{userId} {
+      match /family/{memberId} {
+        allow read, list: if isSignedIn() && request.auth.uid == userId;
+        allow write: if isSignedIn() && request.auth.uid == userId && isValidFamilyMember(request.resource.data);
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /milestones/{eventId} {
+        allow read, list: if isSignedIn() && request.auth.uid == userId;
+        allow write: if isSignedIn() && request.auth.uid == userId && isValidCountdownEvent(request.resource.data);
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+      match /moments/{momentId} {
+        allow read, list: if isSignedIn() && request.auth.uid == userId;
+        allow write: if isSignedIn() && request.auth.uid == userId && isValidMoment(request.resource.data);
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+    }
+  }
+}

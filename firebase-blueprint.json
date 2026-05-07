@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "FamilyMember": {
+      "title": "Family Member",
+      "description": "Information about a family member for birthday tracking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "relation": { "type": "string" },
+        "birthday": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "name", "relation", "birthday", "createdAt"]
+    },
+    "CountdownEvent": {
+      "title": "Countdown Event",
+      "description": "Special milestone or event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "date": { "type": "string" },
+        "icon": { "type": "string" },
+        "isMain": { "type": "boolean" }
+      },
+      "required": ["id", "name", "date", "icon"]
+    },
+    "Moment": {
+      "title": "Memory Moment",
+      "description": "A precious memory or moment shared between the couple",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string" },
+        "titleBN": { "type": "string" },
+        "titleEN": { "type": "string" },
+        "descriptionBN": { "type": "string" },
+        "descriptionEN": { "type": "string" },
+        "iconId": { "type": "string" },
+        "color": { "type": "string" }
+      },
+      "required": ["id", "date", "titleBN", "titleEN", "descriptionBN", "descriptionEN", "iconId", "color"]
+    },
+    "Message": {
+      "title": "Chat Message",
+      "description": "A message sent in the real-time chat",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderPhoto": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "reactions": { "type": "object" }
+      },
+      "required": ["text", "senderId", "senderName", "timestamp"]
+    },
+    "TypingStatus": {
+      "title": "Typing Status",
+      "description": "Indicates if a user is currently typing",
+      "type": "object",
+      "properties": {
+        "isTyping": { "type": "boolean" },
+        "userName": { "type": "string" },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["isTyping", "lastUpdated"]
+    },
+    "UserPresence": {
+      "title": "User Presence",
+      "description": "Tracks user online/offline status",
+      "type": "object",
+      "properties": {
+        "isOnline": { "type": "boolean" },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "userName": { "type": "string" },
+        "photoURL": { "type": "string" }
+      },
+      "required": ["isOnline", "lastSeen", "userName"]
+    },
+    "SlideshowImage": {
+      "title": "Slideshow Image",
+      "description": "An image for the home page slideshow",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "url": { "type": "string" },
+        "caption": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "userId": { "type": "string" }
+      },
+      "required": ["url", "createdAt", "userId"]
+    }
+  },
+  "firestore": {
+    "/chat_messages/{messageId}": {
+      "schema": "Message",
+      "description": "Global chat messages"
+    },
+    "/typing_status/{userId}": {
+      "schema": "TypingStatus",
+      "description": "Real-time typing indicators"
+    },
+    "/user_presence/{userId}": {
+      "schema": "UserPresence",
+      "description": "Tracks which users are currently active"
+    },
+    "/users/{userId}/family/{memberId}": {
+      "schema": "FamilyMember",
+      "description": "Family members added by the user"
+    },
+    "/users/{userId}/milestones/{eventId}": {
+      "schema": "CountdownEvent",
+      "description": "Custom milestones and birth dates added by the user"
+    },
+    "/users/{userId}/moments/{momentId}": {
+      "schema": "Moment",
+      "description": "Heartfelt moments and memories added by the user"
+    },
+    "/slideshow/{imageId}": {
+      "schema": "SlideshowImage",
+      "description": "Global slideshow images shared across all users"
+    }
+  }
+}
