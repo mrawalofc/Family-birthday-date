@@ -208,6 +208,7 @@ export const Gallery: React.FC<{ lang: 'bn' | 'en' }> = ({ lang }) => {
   const saveAlbums = (updatedAlbums: UserAlbum[]) => {
     setAlbums(updatedAlbums);
     localStorage.setItem('love_world_albums', JSON.stringify(updatedAlbums));
+    window.dispatchEvent(new Event('albumUpdate'));
   };
 
   const createAlbum = () => {

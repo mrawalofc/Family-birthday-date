@@ -34,7 +34,16 @@ export const Slideshow: React.FC = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0);
 
+  const [lastLocalUpdate, setLastLocalUpdate] = useState(Date.now());
+
   useEffect(() => {
+    const handleUpdate = () => setLastLocalUpdate(Date.now());
+    window.addEventListener('albumUpdate', handleUpdate);
+    return () => window.removeEventListener('albumUpdate', handleUpdate);
+  }, []);
+
+  useEffect(() => {
+    // 1. Fetch from Firestore
     const q = query(
       collection(db, 'slideshow'),
       orderBy('createdAt', 'desc')
@@ -46,11 +55,45 @@ export const Slideshow: React.FC = () => {
         ...doc.data()
       })) as SlideshowImage[];
       
-      setImages([...userImages, ...DEFAULT_IMAGES as SlideshowImage[]]);
+      refreshWithLocal(userImages);
     });
 
+    const refreshWithLocal = (firestoreImages: SlideshowImage[]) => {
+      // 2. Fetch from Local Storage Albums
+      const localAlbumsRaw = localStorage.getItem('love_world_albums');
+      let localPhotos: SlideshowImage[] = [];
+      if (localAlbumsRaw) {
+        try {
+          const albums = JSON.parse(localAlbumsRaw);
+          albums.forEach((album: any) => {
+            album.photos.forEach((photo: any, idx: number) => {
+              localPhotos.push({
+                id: `local-${album.id}-${idx}`,
+                url: photo.url,
+                caption: photo.caption || album.name,
+                createdAt: album.createdAt
+              });
+            });
+          });
+        } catch (e) {
+          console.error("Failed to parse local albums for slideshow", e);
+        }
+      }
+
+      // Combine: Firestore first (synced), then Local (personal), then Default
+      const combined = [...firestoreImages, ...localPhotos];
+      
+      if (combined.length === 0) {
+        setImages(DEFAULT_IMAGES as SlideshowImage[]);
+      } else {
+        // Keep unique URLs to avoid duplicates
+        const unique = Array.from(new Map(combined.map(img => [img.url, img])).values());
+        setImages(unique);
+      }
+    };
+
     return () => unsubscribe();
-  }, []);
+  }, [lastLocalUpdate]);
 
   const paginate = useCallback((newDirection: number) => {
     setDirection(newDirection);
